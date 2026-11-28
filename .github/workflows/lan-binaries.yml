@@ -620,6 +620,9 @@ jobs:
             echo; echo "## IPC routes (the app pins a server with POST /vpn/connect {\"tag\": ...})"
             grep -rn -E '"(GET|POST|PUT|DELETE) ?/?[a-z]*/[a-z_/-]+"|HandleFunc|Handle\(' --include=*.go ipc 2>/dev/null | grep -v _test.go | head -60
             grep -rn -E 'ConnectRequest|SelectServer|selected_server|SelectedServer' --include=*.go . 2>/dev/null | grep -v _test.go | head -30
+            echo; echo "## hot server selection: path + handler of serverSelectedEndpoint (switch server WITHOUT disconnect)"
+            grep -rn -E 'serverSelectedEndpoint|vpnConnectEndpoint|vpnRestartEndpoint|vpnResetNetworkEndpoint' --include=*.go ipc 2>/dev/null | grep -v _test.go | grep -E '=|const' | head -10
+            grep -rn -A50 'func (s \*Server) serverSelectedHandler' --include=*.go ipc 2>/dev/null | head -80
           } > source-facts.txt 2>&1 || true
           echo "::group::source-facts.txt"
           cat source-facts.txt
