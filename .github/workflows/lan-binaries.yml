@@ -304,15 +304,16 @@ jobs:
           set +e
           if [ "${QUIET_LOGS:-true}" != "true" ]; then echo "quiet_logs is off: no log patch"; exit 0; fi
           quiet_module() {   # $1 = module path
-            local mod="$1" D rel pkgs="" n=0 cand=0 LIST CAND
+            local mod="$1" D rel pkgs="" n=0 cand=0 quiet=0 LIST CAND
             D="$(go list -m -f '{{if .Replace}}{{.Replace.Dir}}{{else}}{{.Dir}}{{end}}' "$mod" 2>/dev/null)"
             if [ ! -d "$D" ]; then echo "no source dir for $mod"; return 0; fi
             chmod -R u+w "$D" 2>/dev/null
             LIST="$PWD/quiet-files-$(basename "$D").txt"; CAND="$PWD/quiet-candidates-$(basename "$D").txt"
             : > "$LIST"
-            # Fixed-string search (no regex): the first version of this script reported "0 file(s) changed"
-            # on the real module although 30+ matching lines exist (see dns-facts.txt). Counts are printed at
-            # every step now, so a zero is always explained.
+            # NOTE: setup-go restores ~/go/pkg/mod from the Actions cache, so files patched by an earlier run
+            # are already patched here ("already quiet" below; the same holds for the DNS patch: "already
+            # patched"). That is why a repeat run changes 0 files. To undo a patch (e.g. quiet_logs=false
+            # after a quiet run) delete the Actions cache of the repository once.
             grep -rlF --include='*.go' -e '"inbound connection ' -e '"outbound connection ' "$D" 2>/dev/null | grep -v '_test\.go$' > "$CAND"
             cand="$(wc -l < "$CAND" | tr -d ' ')"
             echo "$mod ($D): $cand candidate file(s) contain a per-connection log message"
@@ -321,7 +322,13 @@ jobs:
               cp "$f" "$f.quiet.bak" || { echo "cannot write next to ${f#$D/}"; continue; }
               perl -pi -e 'if (/"(?:inbound|outbound) connection (?:from|to) "/) { s/\.Info(Context)?\(/.Debug$1(/ }' "$f"
               if cmp -s "$f" "$f.quiet.bak"; then
-                rm -f "$f.quiet.bak"; echo "unchanged (no .Info call on that line): ${f#$D/}"; continue
+                rm -f "$f.quiet.bak"
+                if grep -qE '\.Debug(Context)?\(.*"(inbound|outbound) connection ' "$f"; then
+                  quiet=$((quiet+1))
+                else
+                  echo "unchanged (no .Info call on that line): ${f#$D/}"
+                fi
+                continue
               fi
               echo "$f" >> "$LIST"
               rel="${f#$D/}"
@@ -329,7 +336,7 @@ jobs:
               echo "quieted: $rel"
               n=$((n+1))
             done < "$CAND"
-            echo "$mod: $n file(s) changed"
+            echo "$mod: $n file(s) changed, $quiet already quiet (patched by an earlier run, cached modules)"
             [ "$n" = 0 ] && return 0
             # Only packages that really are part of this build (some protocols are behind tags that are off:
             # building those would fail with "build constraints exclude all Go files" and undo a good patch).
