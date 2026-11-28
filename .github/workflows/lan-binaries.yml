@@ -622,9 +622,9 @@ jobs:
             grep -rn -E 'ConnectRequest|SelectServer|selected_server|SelectedServer' --include=*.go . 2>/dev/null | grep -v _test.go | head -30
             echo; echo "## hot server selection: path + handler of serverSelectedEndpoint (switch server WITHOUT disconnect)"
             grep -rn -E 'serverSelectedEndpoint|vpnConnectEndpoint|vpnRestartEndpoint|vpnResetNetworkEndpoint' --include=*.go ipc 2>/dev/null | grep -v _test.go | grep -E '=|const' | head -10
-            grep -rn -A50 'func (s \*Server) serverSelectedHandler' --include=*.go ipc 2>/dev/null | head -80
+            grep -rn -A45 -E 'func \(\w+ \*?\w+\) (serverSelectedHandler|vpnResetNetworkHandler)\(' --include=*.go ipc 2>/dev/null | head -110
             echo; echo "## handlers: /vpn/network/reset, /vpn/restart, /vpn/clear tunnel cache (what the app could call on a Wi-Fi <-> mobile switch instead of disconnect+connect)"
-            grep -rn -A22 -E 'func \(s \*Server\) (vpnResetNetworkHandler|vpnRestartHandler|vpnClearTunnelCacheHandler)' --include=*.go ipc 2>/dev/null | head -90
+            grep -rn -A25 -E 'func \(\w+ \*?\w+\) (vpnRestartHandler|vpnClearTunnelCacheHandler)\(' --include=*.go ipc 2>/dev/null | head -70
             grep -rn -B3 -A30 -E 'func \(.*\) (ResetNetwork|Restart)\(' --include=*.go vpn backend 2>/dev/null | head -100
           } > source-facts.txt 2>&1 || true
           echo "::group::source-facts.txt"
