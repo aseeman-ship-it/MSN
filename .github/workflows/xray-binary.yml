@@ -1,7 +1,7 @@
 name: Xray binary
 
-# Builds the xray executable the SHARD transport needs, for both shipping ABIs,
-# and uploads it as an artifact. It is then pinned by run id in build.yml and
+# Builds the xray executable the SHARD / Nana Pro transport needs, for the shipping
+# ABIs (arm64-v8a, armeabi-v7a and x86_64), and uploads it as an artifact. It is then pinned by run id in build.yml and
 # copied into app/src/main/jniLibs/ there — exactly the arrangement the Tor
 # binaries use, and for the same reason: this is a Go build that has no business
 # running on every APK push.
@@ -22,15 +22,18 @@ name: Xray binary
 #     no padding, so the length is stable
 # Upstream also refuses VLESS-without-TLS to a public address in
 # validateOutboundTransportSecurity, and a large share of the subscription's
-# nodes are exactly that (port 8080, security=none) — measured 20 of 45 lines,
-# 28 unique after dedupe.
+# nodes were exactly that in the older list (port 8080, security=none — 20 of 45
+# lines). The current Nana Pro list is different: every line is ws+tls on 443/8443
+# with fp=randomized and no fm/cipherSuites, so the smoke tests below cover BOTH
+# shapes (tools/xray-smoke.json = the fragment form, tools/xray-smoke-ws-randomized.json
+# = the current form incl. vless+mux, trojan and the authenticated LAN inbounds).
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/xray-binary.yml'
-      - 'tools/xray-smoke.json'
+      - 'tools/xray-smoke*.json'
 
 jobs:
   xray:
@@ -71,7 +74,7 @@ jobs:
         with:
           packages: 'ndk;26.3.11579264'
 
-      - name: Build for both ABIs
+      - name: Build for all shipping ABIs
         env:
           NDK: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
         run: |
@@ -192,16 +195,21 @@ jobs:
           cd xray
           env GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
             go build -trimpath -o /tmp/xray-host ./main
-          OUTPUT=$(/tmp/xray-host run -test -c ../tools/xray-smoke.json 2>&1) || {
+          shopt -s nullglob
+          CONFIGS=(../tools/xray-smoke*.json)
+          [ "${#CONFIGS[@]}" -gt 0 ] || { echo "ERROR: no tools/xray-smoke*.json found"; exit 1; }
+          for cfg in "${CONFIGS[@]}"; do
+            echo "=== $cfg ==="
+            OUTPUT=$(/tmp/xray-host run -test -c "$cfg" 2>&1) || {
+              echo "$OUTPUT"
+              echo "ERROR: the fork rejected a config shape we emit ($cfg)"
+              exit 1
+            }
             echo "$OUTPUT"
-            echo "ERROR: the fork rejected a config shape we emit"
-            exit 1
-          }
-          echo "$OUTPUT"
-          grep -q "Configuration OK" <<< "$OUTPUT" \
-            || { echo "ERROR: no 'Configuration OK'"; exit 1; }
-          echo "OK: both node shapes parse — tls+finalmask+cipherSuites+unsafe,"
-          echo "    and the security=none port-8080 form"
+            grep -q "Configuration OK" <<< "$OUTPUT" \
+              || { echo "ERROR: no 'Configuration OK' for $cfg"; exit 1; }
+          done
+          echo "OK: all ${#CONFIGS[@]} smoke config(s) parse"
 
       - name: Upload libxray.so
         uses: actions/upload-artifact@v4
