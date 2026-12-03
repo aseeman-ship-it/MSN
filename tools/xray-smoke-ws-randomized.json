@@ -1,0 +1,29 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    { "tag": "in", "listen": "127.0.0.1", "port": 18280, "protocol": "socks",
+      "settings": { "auth": "noauth", "udp": true, "ip": "127.0.0.1" } },
+    { "tag": "in-lan", "listen": "0.0.0.0", "port": 18281, "protocol": "socks",
+      "settings": { "auth": "password", "udp": true, "ip": "0.0.0.0",
+                    "accounts": [ { "user": "nana", "pass": "smoke-test-pass" } ] } },
+    { "tag": "in-http", "listen": "0.0.0.0", "port": 18282, "protocol": "http",
+      "settings": { "accounts": [ { "user": "nana", "pass": "smoke-test-pass" } ] } }
+  ],
+  "outbounds": [
+    { "tag": "proxy", "protocol": "vless",
+      "settings": { "vnext": [ { "address": "104.20.55.83", "port": 443,
+        "users": [ { "id": "00000000-0000-4000-8000-000000000000", "encryption": "none" } ] } ] },
+      "streamSettings": { "network": "ws", "security": "tls",
+        "tlsSettings": { "serverName": "Test.Example.COM", "fingerprint": "randomized",
+                         "alpn": [ "http/1.1" ], "allowInsecure": false },
+        "wsSettings": { "path": "/AbCdEfGhIjKlMnOp?ed=2560", "host": "test.example.com", "heartbeatPeriod": 20 },
+        "sockopt": { "tcpKeepAliveIdle": 30, "tcpKeepAliveInterval": 30 } },
+      "mux": { "enabled": true, "concurrency": 8, "xudpConcurrency": 16, "xudpProxyUDP443": "skip" } },
+    { "tag": "trojan-node", "protocol": "trojan",
+      "settings": { "servers": [ { "address": "[2606:4700:3035::6815:470]", "port": 8443, "password": "smoke-test-password" } ] },
+      "streamSettings": { "network": "ws", "security": "tls",
+        "tlsSettings": { "serverName": "test.example.com", "fingerprint": "randomized", "alpn": [ "http/1.1" ] },
+        "wsSettings": { "path": "/trAbCdEfGhIjKlMn?ed=2560", "host": "test.example.com" } } },
+    { "tag": "blackhole", "protocol": "blackhole" }
+  ]
+}
