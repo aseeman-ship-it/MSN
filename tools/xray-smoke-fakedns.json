@@ -1,0 +1,28 @@
+{
+  "log": { "loglevel": "warning" },
+  "dns": {
+    "queryStrategy": "UseIP",
+    "servers": [ "fakedns", { "tag": "doh-resolver", "address": "tcp://8.8.8.8", "timeoutMs": 4000 } ]
+  },
+  "fakedns": [ { "ipPool": "198.18.0.0/15", "poolSize": 65535 } ],
+  "inbounds": [
+    { "tag": "in", "listen": "127.0.0.1", "port": 18290, "protocol": "socks",
+      "settings": { "auth": "noauth", "udp": true, "ip": "127.0.0.1" },
+      "sniffing": { "enabled": true, "destOverride": [ "fakedns" ], "metadataOnly": true } }
+  ],
+  "outbounds": [
+    { "tag": "proxy", "protocol": "vless",
+      "settings": { "vnext": [ { "address": "104.20.55.83", "port": 443,
+        "users": [ { "id": "00000000-0000-4000-8000-000000000000", "encryption": "none" } ] } ] },
+      "streamSettings": { "network": "ws", "security": "tls",
+        "tlsSettings": { "serverName": "test.example.com", "fingerprint": "randomized", "alpn": [ "http/1.1" ] },
+        "wsSettings": { "path": "/AbCdEfGhIjKlMnOp?ed=2560", "host": "test.example.com" } } },
+    { "tag": "doh-resolver", "protocol": "dns", "settings": { "nonIPQuery": "drop" } },
+    { "tag": "blackhole", "protocol": "blackhole" }
+  ],
+  "routing": { "rules": [
+    { "type": "field", "network": "udp", "port": "443", "outboundTag": "blackhole" },
+    { "type": "field", "inboundTag": [ "doh-resolver" ], "outboundTag": "proxy" },
+    { "type": "field", "port": 53, "outboundTag": "doh-resolver" }
+  ] }
+}
